@@ -1,0 +1,28 @@
+# OS junk
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.mypy_cache/
+.pytest_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+dist/
+build/
+
+# Generated reports / exports
+reports/
+reports-at/
+output.png
+*.zip
+*.mov
+*.mp4
+*.pdf
+*.docx
+*.pptx
+*.xlsx
