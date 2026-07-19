@@ -156,6 +156,7 @@ export default function Page() {
   const [reportResult, setReportResult] = useState(null);
   const [busy, setBusy] = useState({ demand: false, market: false, economics: false, report: false, pdf: false });
   const [error, setError] = useState("");
+  const [activeStep, setActiveStep] = useState(0);
 
   const testedPrice = useMemo(() => {
     if (economics.selling_price === "" || economics.selling_price === null) return "";
@@ -329,28 +330,58 @@ export default function Page() {
     }
   }
 
+  const steps = [
+    { label: "Demand Capture", short: "Demand", done: Boolean(demandResult) },
+    { label: "Market Scan", short: "Market", done: Boolean(marketResult) },
+    { label: "Unit Economics", short: "Economics", done: Boolean(economicsResult) },
+    { label: "Launch Decision", short: "Launch", done: Boolean(reportResult) },
+  ];
+  const completedCount = steps.filter((step) => step.done).length;
+  const progressPct = Math.round((completedCount / steps.length) * 100);
+
   return (
-    <main className="shell">
-      <section className="hero">
-        <div>
-          <div className="eyebrow">Trendi Product Finder</div>
-          <h1>Demand, marketplace, and unit economics in one workspace.</h1>
-          <p>Enter a Semrush snapshot manually, compare marketplace signals across Google Shopping, Amazon, MercadoLibre, and eBay, then export the final report as JSON or PDF.</p>
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">T</span>
+          <div>
+            <div className="brand-name">Trendi Product Finder</div>
+            <div className="brand-sub">Demand · Marketplace · Unit economics</div>
+          </div>
         </div>
-        <div className="hero-chips">
-          <span>Manual demand input</span>
-          <span>Marketplace scan</span>
-          <span>Unit economics</span>
-          <span>JSON + PDF export</span>
+        <div className="topbar-progress">
+          <div className="progress-track" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
+            <div className="progress-fill" style={{ width: `${progressPct}%` }} />
+          </div>
+          <span className="progress-label">{completedCount} of {steps.length} steps</span>
         </div>
-      </section>
+      </header>
 
-      {error ? <div className="alert error">{error}</div> : null}
+      <div className="workspace">
+        <nav className="stepnav" aria-label="Workflow steps">
+          {steps.map((step, index) => (
+            <button
+              type="button"
+              key={step.label}
+              className={`stepnav-item${index === activeStep ? " active" : ""}${step.done ? " done" : ""}`}
+              onClick={() => setActiveStep(index)}
+              aria-current={index === activeStep ? "step" : undefined}
+            >
+              <span className="stepnav-index">{step.done ? "✓" : index + 1}</span>
+              <span className="stepnav-text">
+                <span className="stepnav-label">{step.label}</span>
+                <span className="stepnav-status">{step.done ? "Completed" : index === activeStep ? "In progress" : "Not started"}</span>
+              </span>
+            </button>
+          ))}
+        </nav>
 
-      <section className="grid">
-        <article className="card">
+        <main className="content">
+          {error ? <div className="alert error">{error}</div> : null}
+
+          <section className={`card${activeStep === 0 ? "" : " hidden"}`} aria-hidden={activeStep !== 0}>
           <header>
-            <h2>1. Demand Capture</h2>
+            <h2>Demand Capture</h2>
             <p>Enter the fields manually. You can also paste JSON/text if you already have a saved snapshot.</p>
           </header>
           <div className="card-body split">
@@ -434,11 +465,12 @@ export default function Page() {
               {demandResult ? <DemandSnapshotView snapshot={demandResult.snapshot} /> : <EmptyState text="No demand snapshot loaded yet." />}
             </ResultPanel>
           </div>
-        </article>
+          <StepFooter activeStep={activeStep} setActiveStep={setActiveStep} total={steps.length} />
+          </section>
 
-        <article className="card">
+          <section className={`card${activeStep === 1 ? "" : " hidden"}`} aria-hidden={activeStep !== 1}>
           <header>
-            <h2>2. Market Scan</h2>
+            <h2>Market Scan</h2>
             <p>Search across Google Shopping, Amazon, MercadoLibre, and eBay for the selected keyword.</p>
           </header>
           <div className="card-body split">
@@ -471,11 +503,12 @@ export default function Page() {
               {marketResult ? <MarketView payload={marketResult} /> : <EmptyState text="No market scan has been run yet." />}
             </ResultPanel>
           </div>
-        </article>
+          <StepFooter activeStep={activeStep} setActiveStep={setActiveStep} total={steps.length} />
+          </section>
 
-        <article className="card">
+          <section className={`card${activeStep === 2 ? "" : " hidden"}`} aria-hidden={activeStep !== 2}>
           <header>
-            <h2>3. Unit Economics Calculator</h2>
+            <h2>Unit Economics Calculator</h2>
             <p>Estimate the price, break-even point, and margin for the product.</p>
           </header>
           <div className="card-body split">
@@ -545,9 +578,10 @@ export default function Page() {
               {economicsResult ? <EconomicsView payload={economicsResult} /> : <EmptyState text="No economics calculation has been run yet." />}
             </ResultPanel>
           </div>
-        </article>
+          <StepFooter activeStep={activeStep} setActiveStep={setActiveStep} total={steps.length} />
+          </section>
 
-        <article className="card full">
+          <section className={`card${activeStep === 3 ? "" : " hidden"}`} aria-hidden={activeStep !== 3}>
           <header>
             <h2>Launch Decision</h2>
             <p>Combine demand, market, and economics into one report.</p>
@@ -565,9 +599,42 @@ export default function Page() {
               {reportResult ? <ReportView payload={reportResult} /> : <EmptyState text="No launch decision yet." />}
             </ResultPanel>
           </div>
-        </article>
-      </section>
-    </main>
+          <StepFooter activeStep={activeStep} setActiveStep={setActiveStep} total={steps.length} />
+          </section>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function StepFooter({ activeStep, setActiveStep, total }) {
+  const scrollTop = () => {
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  return (
+    <div className="step-footer">
+      <button
+        type="button"
+        className="secondary"
+        disabled={activeStep === 0}
+        onClick={() => {
+          setActiveStep((prev) => Math.max(0, prev - 1));
+          scrollTop();
+        }}
+      >
+        Back
+      </button>
+      <button
+        type="button"
+        disabled={activeStep >= total - 1}
+        onClick={() => {
+          setActiveStep((prev) => Math.min(total - 1, prev + 1));
+          scrollTop();
+        }}
+      >
+        Next step
+      </button>
+    </div>
   );
 }
 
